@@ -23,11 +23,26 @@ def env_assignment_key(line: str) -> str | None:
     return match.group(1) if match else None
 
 
+def _strip_inline_comment(value: str) -> str:
+    """Remove inline ``# `` comments from a value, respecting quoted strings."""
+    in_single = False
+    in_double = False
+    for i, ch in enumerate(value):
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == '#' and not in_single and not in_double:
+            return value[:i].strip()
+    return value.strip()
+
+
 def load_env_file(path: Path, *, override: bool = False) -> None:
     """Export each assignment in ``path`` to ``os.environ``; a missing file is a no-op.
 
     Blank lines and ``#`` / ``;`` comments are skipped and surrounding quotes are
     stripped. A key already in the environment is kept unless ``override``.
+    Inline ``# `` comments after the value are also stripped.
     """
     if not path.exists():
         return
@@ -39,6 +54,7 @@ def load_env_file(path: Path, *, override: bool = False) -> None:
         if not key:
             continue
         value = line.split("=", 1)[1].strip().strip('"').strip("'")
+        value = _strip_inline_comment(value)
         if override or key not in os.environ:
             os.environ[key] = value
 
